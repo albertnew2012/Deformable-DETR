@@ -1,0 +1,193 @@
+{
+    // Debug configs, listed in the order you'd run them. The dropdown is the
+    // workflow: build the CUDA op -> train -> eval, plus the model variants
+    // (each configs/*.sh script is mirrored here as a launchable config) and
+    // the inference benchmark.
+    //
+    // Notes specific to Deformable-DETR (vs. plain DETR):
+    //   * The MSDeformAttn CUDA kernel MUST be compiled first (config 0) or
+    //     every model build fails with "No module named MultiScaleDeformableAttention".
+    //   * main.py is normally launched via torch.distributed; run directly it
+    //     prints "Not using distributed mode" and trains on a single GPU - ideal
+    //     for stepping through code.
+    //   * We reuse the coco_mini subset already downloaded in ../detr so there is
+    //     no separate "download data" step here.
+    //
+    // Each config stops at the first line (stopOnEntry) and steps through your
+    // code only (justMyCode), skipping library internals.
+    "version": "0.2.0",
+    "configurations": [
+        {
+            // STEP 0 — compile + register the MSDeformAttn CUDA kernel (one-time,
+            // run once per environment / after a torch upgrade). This is an
+            // editable install into the *user* site so it needs no sudo, unlike
+            // the repo's `make.sh` (which runs `setup.py build install` and fails
+            // with "Permission denied" on a system Python). Flags:
+            //   --no-build-isolation : build against the already-installed torch
+            //   --break-system-packages : allow user install on a PEP-668 distro
+            "name": "0. Build CUDA ops (pip install -e models/ops)",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "pip",
+            "args": [
+                "install", "-e", ".",
+                "--user",
+                "--no-build-isolation",
+                "--break-system-packages"
+            ],
+            "python": "/usr/bin/python",
+            "console": "integratedTerminal",
+            "cwd": "${workspaceFolder}/models/ops",
+            "stopOnEntry": false,
+            "justMyCode": true
+        },
+        {
+            // STEP 1 — train R50 Deformable DETR on the coco_mini subset
+            // (mirrors configs/r50_deformable_detr.sh). Small batch / epoch
+            // counts so it runs on one GPU and is quick to step through.
+            "name": "1. Train r50_deformable_detr (main.py)",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/main.py",
+            "args": [
+                "--coco_path", "../detr/coco_mini",
+                "--output_dir", "exps/r50_deformable_detr",
+                "--batch_size", "2",
+                "--epochs", "30",
+                "--lr_drop", "20",
+                "--num_workers", "2"
+            ],
+            "python": "/usr/bin/python",
+            "console": "integratedTerminal",
+            "cwd": "${workspaceFolder}",
+            "stopOnEntry": true,
+            "justMyCode": true
+        },
+        {
+            // STEP 2 — evaluate a trained checkpoint (mirrors `main.py --eval`).
+            // Points at the checkpoint produced by config 1; swap --resume for an
+            // official model-zoo .pth if you download one.
+            "name": "2. Evaluate checkpoint (main.py --eval)",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/main.py",
+            "args": [
+                "--coco_path", "../detr/coco_mini",
+                "--resume", "exps/r50_deformable_detr/checkpoint.pth",
+                "--eval",
+                "--num_workers", "2"
+            ],
+            "python": "/usr/bin/python",
+            "console": "integratedTerminal",
+            "cwd": "${workspaceFolder}",
+            "stopOnEntry": true,
+            "justMyCode": true
+        },
+        {
+            // Variant — single feature level (mirrors
+            // configs/r50_deformable_detr_single_scale.sh)
+            "name": "Variant: single_scale (main.py)",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/main.py",
+            "args": [
+                "--coco_path", "../detr/coco_mini",
+                "--output_dir", "exps/r50_deformable_detr_single_scale",
+                "--num_feature_levels", "1",
+                "--batch_size", "2",
+                "--epochs", "30",
+                "--lr_drop", "20",
+                "--num_workers", "2"
+            ],
+            "python": "/usr/bin/python",
+            "console": "integratedTerminal",
+            "cwd": "${workspaceFolder}",
+            "stopOnEntry": true,
+            "justMyCode": true
+        },
+        {
+            // Variant — single scale + dilated C5 (mirrors
+            // configs/r50_deformable_detr_single_scale_dc5.sh)
+            "name": "Variant: single_scale_dc5 (main.py)",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/main.py",
+            "args": [
+                "--coco_path", "../detr/coco_mini",
+                "--output_dir", "exps/r50_deformable_detr_single_scale_dc5",
+                "--num_feature_levels", "1",
+                "--dilation",
+                "--batch_size", "2",
+                "--epochs", "30",
+                "--lr_drop", "20",
+                "--num_workers", "2"
+            ],
+            "python": "/usr/bin/python",
+            "console": "integratedTerminal",
+            "cwd": "${workspaceFolder}",
+            "stopOnEntry": true,
+            "justMyCode": true
+        },
+        {
+            // Variant — iterative bounding-box refinement (mirrors
+            // configs/r50_deformable_detr_plus_iterative_bbox_refinement.sh)
+            "name": "Variant: + box_refine (main.py)",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/main.py",
+            "args": [
+                "--coco_path", "../detr/coco_mini",
+                "--output_dir", "exps/r50_deformable_detr_plus_iterative_bbox_refinement",
+                "--with_box_refine",
+                "--batch_size", "2",
+                "--epochs", "30",
+                "--lr_drop", "20",
+                "--num_workers", "2"
+            ],
+            "python": "/usr/bin/python",
+            "console": "integratedTerminal",
+            "cwd": "${workspaceFolder}",
+            "stopOnEntry": true,
+            "justMyCode": true
+        },
+        {
+            // Variant — box refine + two-stage (mirrors
+            // configs/r50_deformable_detr_plus_iterative_bbox_refinement_plus_plus_two_stage.sh)
+            "name": "Variant: + box_refine + two_stage (main.py)",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/main.py",
+            "args": [
+                "--coco_path", "../detr/coco_mini",
+                "--output_dir", "exps/r50_deformable_detr_plus_iterative_bbox_refinement_plus_plus_two_stage",
+                "--with_box_refine",
+                "--two_stage",
+                "--batch_size", "2",
+                "--epochs", "30",
+                "--lr_drop", "20",
+                "--num_workers", "2"
+            ],
+            "python": "/usr/bin/python",
+            "console": "integratedTerminal",
+            "cwd": "${workspaceFolder}",
+            "stopOnEntry": true,
+            "justMyCode": true
+        },
+        {
+            // Standalone — inference speed benchmark (benchmark.py). Needs a
+            // checkpoint; reuses the one from config 1.
+            "name": "Benchmark: inference speed (benchmark.py)",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/benchmark.py",
+            "args": [
+                "--resume", "exps/r50_deformable_detr/checkpoint.pth"
+            ],
+            "python": "/usr/bin/python",
+            "console": "integratedTerminal",
+            "cwd": "${workspaceFolder}",
+            "stopOnEntry": true,
+            "justMyCode": true
+        }
+    ]
+}
