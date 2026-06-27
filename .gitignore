@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+*.egg
+
+# Compiled MSDeformAttn CUDA extension (build with config 0 / models/ops/make.sh)
+models/ops/build/
+models/ops/dist/
+models/ops/*.so
+
+# Experiment outputs
+exps/
+outputs/
