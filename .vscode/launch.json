@@ -10,8 +10,9 @@
     //   * main.py is normally launched via torch.distributed; run directly it
     //     prints "Not using distributed mode" and trains on a single GPU - ideal
     //     for stepping through code.
-    //   * We reuse the coco_mini subset already downloaded in ../detr so there is
-    //     no separate "download data" step here.
+    //   * Before the train/eval/demo configs work you must fetch the data +
+    //     checkpoint once:  python tools/setup_data.py  (downloads the R50
+    //     checkpoint into exps/ and the coco_mini images into data/coco_mini).
     //
     // Each config stops at the first line (stopOnEntry) and steps through your
     // code only (justMyCode), skipping library internals.
@@ -42,16 +43,34 @@
             "justMyCode": true
         },
         {
+            // STEP 0.5 — one-shot data prep (run once on a fresh clone). Downloads
+            // the pretrained R50 checkpoint into exps/ and the coco_mini images
+            // (read from the committed annotations' coco_url) into data/coco_mini.
+            // Add --skip-checkpoint / --skip-images to fetch only one part.
+            "name": "0.5 Download checkpoint + data (tools/setup_data.py)",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/tools/setup_data.py",
+            "args": [],
+            "python": "/usr/bin/python",
+            "console": "integratedTerminal",
+            "cwd": "${workspaceFolder}",
+            "stopOnEntry": false,
+            "justMyCode": true
+        },
+        {
             // STEP 1 — train R50 Deformable DETR on the coco_mini subset
             // (mirrors configs/r50_deformable_detr.sh). Small batch / epoch
             // counts so it runs on one GPU and is quick to step through.
-            "name": "1. Train r50_deformable_detr (main.py)",
+            // NOTE: writes to a *separate* output dir so it never overwrites the
+            // downloaded pretrained checkpoint in exps/r50_deformable_detr.
+            "name": "1. Train r50_deformable_detr [base] (main.py)",
             "type": "debugpy",
             "request": "launch",
             "program": "${workspaceFolder}/main.py",
             "args": [
-                "--coco_path", "../detr/coco_mini",
-                "--output_dir", "exps/r50_deformable_detr",
+                "--coco_path", "data/coco_mini",
+                "--output_dir", "exps/r50_deformable_detr_train",
                 "--batch_size", "2",
                 "--epochs", "30",
                 "--lr_drop", "20",
@@ -67,12 +86,12 @@
             // STEP 2 — evaluate a trained checkpoint (mirrors `main.py --eval`).
             // Points at the checkpoint produced by config 1; swap --resume for an
             // official model-zoo .pth if you download one.
-            "name": "2. Evaluate checkpoint (main.py --eval)",
+            "name": "2. Evaluate checkpoint [base] (main.py --eval)",
             "type": "debugpy",
             "request": "launch",
             "program": "${workspaceFolder}/main.py",
             "args": [
-                "--coco_path", "../detr/coco_mini",
+                "--coco_path", "data/coco_mini",
                 "--resume", "exps/r50_deformable_detr/checkpoint.pth",
                 "--eval",
                 "--num_workers", "2"
@@ -86,13 +105,13 @@
         {
             // Variant — single feature level (mirrors
             // configs/r50_deformable_detr_single_scale.sh)
-            "name": "Variant: single_scale (main.py)",
+            "name": "Variant [base, single_scale]: single_scale (main.py)",
             "type": "debugpy",
             "request": "launch",
             "program": "${workspaceFolder}/main.py",
             "args": [
-                "--coco_path", "../detr/coco_mini",
-                "--output_dir", "exps/r50_deformable_detr_single_scale",
+                "--coco_path", "data/coco_mini",
+                "--output_dir", "exps/r50_deformable_detr_single_scale_train",
                 "--num_feature_levels", "1",
                 "--batch_size", "2",
                 "--epochs", "30",
@@ -108,13 +127,13 @@
         {
             // Variant — single scale + dilated C5 (mirrors
             // configs/r50_deformable_detr_single_scale_dc5.sh)
-            "name": "Variant: single_scale_dc5 (main.py)",
+            "name": "Variant [base, single_scale + dilation]: single_scale_dc5 (main.py)",
             "type": "debugpy",
             "request": "launch",
             "program": "${workspaceFolder}/main.py",
             "args": [
-                "--coco_path", "../detr/coco_mini",
-                "--output_dir", "exps/r50_deformable_detr_single_scale_dc5",
+                "--coco_path", "data/coco_mini",
+                "--output_dir", "exps/r50_deformable_detr_single_scale_dc5_train",
                 "--num_feature_levels", "1",
                 "--dilation",
                 "--batch_size", "2",
@@ -131,13 +150,13 @@
         {
             // Variant — iterative bounding-box refinement (mirrors
             // configs/r50_deformable_detr_plus_iterative_bbox_refinement.sh)
-            "name": "Variant: + box_refine (main.py)",
+            "name": "Variant [with_box_refine]: + box_refine (main.py)",
             "type": "debugpy",
             "request": "launch",
             "program": "${workspaceFolder}/main.py",
             "args": [
-                "--coco_path", "../detr/coco_mini",
-                "--output_dir", "exps/r50_deformable_detr_plus_iterative_bbox_refinement",
+                "--coco_path", "data/coco_mini",
+                "--output_dir", "exps/r50_deformable_detr_plus_iterative_bbox_refinement_train",
                 "--with_box_refine",
                 "--batch_size", "2",
                 "--epochs", "30",
@@ -153,13 +172,13 @@
         {
             // Variant — box refine + two-stage (mirrors
             // configs/r50_deformable_detr_plus_iterative_bbox_refinement_plus_plus_two_stage.sh)
-            "name": "Variant: + box_refine + two_stage (main.py)",
+            "name": "Variant [with_box_refine + two_stage]: + box_refine + two_stage (main.py)",
             "type": "debugpy",
             "request": "launch",
             "program": "${workspaceFolder}/main.py",
             "args": [
-                "--coco_path", "../detr/coco_mini",
-                "--output_dir", "exps/r50_deformable_detr_plus_iterative_bbox_refinement_plus_plus_two_stage",
+                "--coco_path", "data/coco_mini",
+                "--output_dir", "exps/r50_deformable_detr_plus_iterative_bbox_refinement_plus_plus_two_stage_train",
                 "--with_box_refine",
                 "--two_stage",
                 "--batch_size", "2",
@@ -174,14 +193,118 @@
             "justMyCode": true
         },
         {
+            // Eval Variant [base, single_scale] — needs --num_feature_levels 1
+            // to match the checkpoint's architecture.
+            "name": "Eval Variant [base, single_scale] (main.py --eval)",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/main.py",
+            "args": [
+                "--coco_path", "data/coco_mini",
+                "--resume", "exps/r50_deformable_detr_single_scale/checkpoint.pth",
+                "--num_feature_levels", "1",
+                "--eval",
+                "--num_workers", "2"
+            ],
+            "python": "/usr/bin/python",
+            "console": "integratedTerminal",
+            "cwd": "${workspaceFolder}",
+            "stopOnEntry": true,
+            "justMyCode": true
+        },
+        {
+            // Eval Variant [base, single_scale + dilation] — needs
+            // --num_feature_levels 1 and --dilation to match the checkpoint.
+            "name": "Eval Variant [base, single_scale + dilation] (main.py --eval)",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/main.py",
+            "args": [
+                "--coco_path", "data/coco_mini",
+                "--resume", "exps/r50_deformable_detr_single_scale_dc5/checkpoint.pth",
+                "--num_feature_levels", "1",
+                "--dilation",
+                "--eval",
+                "--num_workers", "2"
+            ],
+            "python": "/usr/bin/python",
+            "console": "integratedTerminal",
+            "cwd": "${workspaceFolder}",
+            "stopOnEntry": true,
+            "justMyCode": true
+        },
+        {
+            // Eval Variant [with_box_refine] — needs --with_box_refine to match
+            // the checkpoint (each decoder layer has its own box head).
+            "name": "Eval Variant [with_box_refine] (main.py --eval)",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/main.py",
+            "args": [
+                "--coco_path", "data/coco_mini",
+                "--resume", "exps/r50_deformable_detr_plus_iterative_bbox_refinement/checkpoint.pth",
+                "--with_box_refine",
+                "--eval",
+                "--num_workers", "2"
+            ],
+            "python": "/usr/bin/python",
+            "console": "integratedTerminal",
+            "cwd": "${workspaceFolder}",
+            "stopOnEntry": true,
+            "justMyCode": true
+        },
+        {
+            // Eval Variant [with_box_refine + two_stage] — needs both flags to
+            // match the checkpoint (encoder proposal head + refinement).
+            "name": "Eval Variant [with_box_refine + two_stage] (main.py --eval)",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/main.py",
+            "args": [
+                "--coco_path", "data/coco_mini",
+                "--resume", "exps/r50_deformable_detr_plus_iterative_bbox_refinement_plus_plus_two_stage/checkpoint.pth",
+                "--with_box_refine",
+                "--two_stage",
+                "--eval",
+                "--num_workers", "2"
+            ],
+            "python": "/usr/bin/python",
+            "console": "integratedTerminal",
+            "cwd": "${workspaceFolder}",
+            "stopOnEntry": true,
+            "justMyCode": true
+        },
+        {
             // Standalone — inference speed benchmark (benchmark.py). Needs a
-            // checkpoint; reuses the one from config 1.
+            // checkpoint; reuses the base pretrained one.
             "name": "Benchmark: inference speed (benchmark.py)",
             "type": "debugpy",
             "request": "launch",
             "program": "${workspaceFolder}/benchmark.py",
             "args": [
-                "--resume", "exps/r50_deformable_detr/checkpoint.pth"
+                "--resume", "exps/r50_deformable_detr/checkpoint.pth",
+                "--coco_path", "data/coco_mini"
+            ],
+            "python": "/usr/bin/python",
+            "console": "integratedTerminal",
+            "cwd": "${workspaceFolder}",
+            "stopOnEntry": true,
+            "justMyCode": true
+        },
+        {
+            // Standalone — single-image inference + bbox visualization (demo.py).
+            // Runs the pretrained checkpoint on one coco_mini val image and writes
+            // an annotated demo_output.jpg. 000000021167.jpg contains person / tie
+            // / wine glass and gives confident boxes at threshold 0.5.
+            "name": "Demo: inference + visualization (demo.py)",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/demo.py",
+            "args": [
+                "--resume", "exps/r50_deformable_detr/checkpoint.pth",
+                "--image", "data/coco_mini/val2017/000000021167.jpg",
+                "--output", "demo_output.jpg",
+                "--threshold", "0.5"
             ],
             "python": "/usr/bin/python",
             "console": "integratedTerminal",

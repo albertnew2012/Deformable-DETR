@@ -12,3 +12,10 @@ models/ops/*.so
 # Experiment outputs
 exps/
 outputs/
+
+# Downloaded coco_mini images (fetched by tools/setup_data.py from the
+# committed annotations); the annotation JSONs themselves stay tracked.
+data
+demo_output.jpg
+
+
